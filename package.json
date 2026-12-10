@@ -1,0 +1,14 @@
+{
+  "name": "service-provisioner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Automated GitHub repo, branch protection, CI/CD, and Coolify UAT provisioner for OpenOrbitNova services",
+  "scripts": {
+    "validate": "node scripts/provision.mjs --validate-only",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0"
+  }
+}
