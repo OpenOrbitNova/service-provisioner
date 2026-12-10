@@ -164,6 +164,44 @@ async function coolifyRequest(baseUrl, token, method, apiPath, body) {
   return json;
 }
 
+/**
+ * Initializes local git branches in the required lineage:
+ * master (.github + .gitignore) -> Release -> Development -> feature/initial-deployment (all code).
+ */
+export function initLocalRepoBranches(repoDir, { containerName, containerType }) {
+  const gitEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 'OpenOrbitNova Provisioner',
+    GIT_AUTHOR_EMAIL: 'provisioner@openorbitnova.local',
+    GIT_COMMITTER_NAME: 'OpenOrbitNova Provisioner',
+    GIT_COMMITTER_EMAIL: 'provisioner@openorbitnova.local',
+  };
+
+  const runGit = (args) => execFileSync('git', ['-C', repoDir, ...args], { env: gitEnv, stdio: 'pipe' });
+
+  runGit(['init', '-b', 'master']);
+  runGit(['add', '.github']);
+  if (fs.existsSync(path.join(repoDir, '.gitignore'))) {
+    runGit(['add', '.gitignore']);
+  }
+  runGit(['commit', '-m', 'chore: initialize master with CI/CD workflows']);
+
+  runGit(['checkout', '-b', 'Release']);
+  runGit(['checkout', '-b', 'Development']);
+  runGit(['checkout', '-b', 'feature/initial-deployment']);
+
+  runGit(['add', '-A']);
+  const statusOut = execFileSync('git', ['-C', repoDir, 'status', '--porcelain'], {
+    env: gitEnv,
+    encoding: 'utf8',
+  });
+  if (statusOut.trim()) {
+    runGit(['commit', '-m', `feat: add initial ${containerName} (${containerType}) scaffold`]);
+  }
+
+  return runGit;
+}
+
 async function ensureGitHubRepoAndBranches({ org, ghToken, config }) {
   const { containerName, containerType, uatDomain, prodDomain } = config;
   const repoCheck = await githubRequest(ghToken, 'GET', `/repos/${org}/${containerName}`);
@@ -198,26 +236,12 @@ async function ensureGitHubRepoAndBranches({ org, ghToken, config }) {
         __PROD_DOMAIN__: prodDomain,
       });
 
-      const gitEnv = {
-        ...process.env,
-        GIT_AUTHOR_NAME: 'OpenOrbitNova Provisioner',
-        GIT_AUTHOR_EMAIL: 'provisioner@openorbitnova.local',
-        GIT_COMMITTER_NAME: 'OpenOrbitNova Provisioner',
-        GIT_COMMITTER_EMAIL: 'provisioner@openorbitnova.local',
-      };
-
-      const runGit = (args) => execFileSync('git', ['-C', tmpDir, ...args], { env: gitEnv, stdio: 'pipe' });
-
-      runGit(['init', '-b', 'feature/initial-deployment']);
+      const runGit = initLocalRepoBranches(tmpDir, { containerName, containerType });
       runGit(['remote', 'add', 'origin', remoteUrl]);
-      runGit(['commit', '--allow-empty', '-m', 'chore: initialize empty branch']);
-      runGit(['branch', 'Development']);
-      runGit(['branch', 'Release']);
-      runGit(['branch', 'master']);
-      runGit(['add', '-A']);
-      runGit(['commit', '-m', `feat: initialize ${containerName} (${containerType})`]);
-      runGit(['push', '-u', 'origin', 'Development', 'Release', 'master', 'feature/initial-deployment']);
-      console.log(`Pushed initial branches to ${org}/${containerName}`);
+      // Push master first so GitHub immediately sets master as HEAD / default branch
+      runGit(['push', '-u', 'origin', 'master']);
+      runGit(['push', '-u', 'origin', 'Release', 'Development', 'feature/initial-deployment']);
+      console.log(`Pushed initial branches (master -> Release -> Development -> feature/initial-deployment) to ${org}/${containerName}`);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
