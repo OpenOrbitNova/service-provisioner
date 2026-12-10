@@ -323,8 +323,8 @@ async function ensureGitHubRepoAndBranches({ org, ghToken, config }) {
           strict_required_status_checks_policy: false,
           do_not_enforce_on_create: true,
           required_status_checks: [
-            { context: 'Branch Flow Policy', integration_id: 15368 },
-            { context: 'Test & Build', integration_id: 15368 },
+            { context: 'PR Checks / Branch Flow Policy', integration_id: 15368 },
+            { context: 'PR Checks / Test & Build', integration_id: 15368 },
           ],
         },
       },
