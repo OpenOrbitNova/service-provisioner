@@ -1,0 +1,3 @@
+container_name: payments-api
+container_type: backend          # optional: frontend | backend | empty_repo (default: empty_repo)
+domain: payments-api             # optional: prefix or domain; '-uat' is added automatically (defaults to <container_name>-uat.wormlabs.in)
