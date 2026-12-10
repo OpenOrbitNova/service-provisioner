@@ -24,24 +24,23 @@ export function resolveDomains(containerName, rawDomain, baseDomain = 'wormlabs.
     };
   }
 
-  let normalized = String(rawDomain).trim().replace(/\/+$/, '');
-  const hasScheme = /^https?:\/\//i.test(normalized);
+  const normalized = String(rawDomain).trim().replace(/\/+$/, '');
   const host = normalized.replace(/^https?:\/\//i, '');
 
   if (!host.includes('.')) {
-    const uatHost = `${host}.${cleanBase}`;
-    const prodHost = `${host.replace(/-uat$/i, '')}.${cleanBase}`;
+    const cleanPrefix = host.replace(/-uat$/i, '');
     return {
-      uatDomain: `https://${uatHost}`,
-      prodDomain: `https://${prodHost}`,
+      uatDomain: `https://${cleanPrefix}-uat.${cleanBase}`,
+      prodDomain: `https://${cleanPrefix}.${cleanBase}`,
     };
   }
 
-  const uatDomain = hasScheme ? normalized : `https://${host}`;
-  const prodHost = host.replace(/-uat\./i, '.');
+  const firstDot = host.indexOf('.');
+  const firstLabel = host.slice(0, firstDot).replace(/-uat$/i, '');
+  const restDomain = host.slice(firstDot + 1);
   return {
-    uatDomain,
-    prodDomain: `https://${prodHost}`,
+    uatDomain: `https://${firstLabel}-uat.${restDomain}`,
+    prodDomain: `https://${firstLabel}.${restDomain}`,
   };
 }
 
@@ -321,6 +320,7 @@ async function ensureGitHubRepoAndBranches({ org, ghToken, config }) {
 
 async function ensureCoolifyApp({ coolifyBaseUrl, coolifyAdminToken, org, config }) {
   const { containerName, uatDomain } = config;
+  const targetProjectName = (process.env.COOLIFY_UAT_PROJECT_NAME || 'UAT').trim();
 
   const servers = await coolifyRequest(coolifyBaseUrl, coolifyAdminToken, 'GET', '/servers');
   if (!Array.isArray(servers) || servers.length === 0) {
@@ -329,17 +329,18 @@ async function ensureCoolifyApp({ coolifyBaseUrl, coolifyAdminToken, org, config
   const serverUuid = process.env.COOLIFY_SERVER_UUID || servers[0].uuid;
 
   const projects = await coolifyRequest(coolifyBaseUrl, coolifyAdminToken, 'GET', '/projects');
-  let project = Array.isArray(projects) ? projects.find((p) => p.name === containerName) : null;
+  let project = Array.isArray(projects)
+    ? projects.find((p) => p.name?.toLowerCase() === targetProjectName.toLowerCase())
+    : null;
 
   if (!project) {
-    const createdProject = await coolifyRequest(coolifyBaseUrl, coolifyAdminToken, 'POST', '/projects', {
-      name: containerName,
-      description: `Auto-provisioned project for ${containerName}`,
+    project = await coolifyRequest(coolifyBaseUrl, coolifyAdminToken, 'POST', '/projects', {
+      name: targetProjectName,
+      description: 'UAT environment services',
     });
-    project = createdProject;
-    console.log(`Created Coolify project '${containerName}' (${project.uuid})`);
+    console.log(`Created Coolify project '${targetProjectName}' (${project.uuid})`);
   } else {
-    console.log(`Coolify project '${containerName}' already exists (${project.uuid})`);
+    console.log(`Using existing Coolify project '${project.name}' (${project.uuid})`);
   }
 
   const projectDetails = await coolifyRequest(
@@ -348,15 +349,15 @@ async function ensureCoolifyApp({ coolifyBaseUrl, coolifyAdminToken, org, config
     'GET',
     `/projects/${project.uuid}`,
   );
-  const hasUatEnv = Array.isArray(projectDetails?.environments)
-    ? projectDetails.environments.some((e) => e.name === 'uat')
-    : false;
+  const envs = Array.isArray(projectDetails?.environments) ? projectDetails.environments : [];
+  let environmentName = envs.find((e) => e.name?.toLowerCase() === 'uat')?.name || envs[0]?.name;
 
-  if (!hasUatEnv) {
+  if (!environmentName) {
     await coolifyRequest(coolifyBaseUrl, coolifyAdminToken, 'POST', `/projects/${project.uuid}/environments`, {
       name: 'uat',
     });
-    console.log(`Created 'uat' environment in Coolify project '${containerName}'`);
+    environmentName = 'uat';
+    console.log(`Created 'uat' environment in Coolify project '${project.name || targetProjectName}'`);
   }
 
   const appName = `${containerName}-uat`;
@@ -367,14 +368,14 @@ async function ensureCoolifyApp({ coolifyBaseUrl, coolifyAdminToken, org, config
     app = await coolifyRequest(coolifyBaseUrl, coolifyAdminToken, 'POST', '/applications/dockerimage', {
       project_uuid: project.uuid,
       server_uuid: serverUuid,
-      environment_name: 'uat',
+      environment_name: environmentName,
       docker_registry_image_name: `ghcr.io/${org.toLowerCase()}/${containerName}`,
       docker_registry_image_tag: 'uat',
       ports_exposes: '80',
       name: appName,
       domains: uatDomain,
     });
-    console.log(`Created Coolify app '${appName}' (${app.uuid})`);
+    console.log(`Created Coolify app '${appName}' (${app.uuid}) in project '${project.name || targetProjectName}'`);
   } else {
     console.log(`Coolify app '${appName}' already exists (${app.uuid})`);
   }

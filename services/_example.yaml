@@ -7,6 +7,7 @@ container_name: example-service
 # Optional: frontend | backend | empty_repo (defaults to empty_repo)
 container_type: backend
 
-# Optional: subdomain prefix (becomes https://<prefix>.wormlabs.in) or full domain/URL.
+# Optional: subdomain prefix or full domain (UAT automatically gets '-uat' appended).
+# e.g. 'payments' -> https://payments-uat.wormlabs.in
 # Defaults to https://<container_name>-uat.wormlabs.in
-domain: example-service-uat
+domain: example-service

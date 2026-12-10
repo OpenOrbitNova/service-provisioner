@@ -20,16 +20,24 @@ test('resolveDomains defaults to <container>-uat.wormlabs.in when domain is omit
   assert.equal(result.prodDomain, 'https://billing-api.wormlabs.in');
 });
 
-test('resolveDomains prefixes subdomain-only values with wormlabs.in', () => {
-  const result = resolveDomains('billing-api', 'pay-uat', 'wormlabs.in');
-  assert.equal(result.uatDomain, 'https://pay-uat.wormlabs.in');
-  assert.equal(result.prodDomain, 'https://pay.wormlabs.in');
+test('resolveDomains automatically adds -uat to subdomain prefixes without duplicating it', () => {
+  const withoutUat = resolveDomains('billing-api', 'pay', 'wormlabs.in');
+  assert.equal(withoutUat.uatDomain, 'https://pay-uat.wormlabs.in');
+  assert.equal(withoutUat.prodDomain, 'https://pay.wormlabs.in');
+
+  const alreadyUat = resolveDomains('billing-api', 'pay-uat', 'wormlabs.in');
+  assert.equal(alreadyUat.uatDomain, 'https://pay-uat.wormlabs.in');
+  assert.equal(alreadyUat.prodDomain, 'https://pay.wormlabs.in');
 });
 
-test('resolveDomains preserves explicit full domains and strips trailing slashes', () => {
-  const result = resolveDomains('billing-api', 'https://custom-uat.wormlabs.in/', 'wormlabs.in');
-  assert.equal(result.uatDomain, 'https://custom-uat.wormlabs.in');
-  assert.equal(result.prodDomain, 'https://custom.wormlabs.in');
+test('resolveDomains ensures -uat is present on full domain inputs', () => {
+  const noUat = resolveDomains('billing-api', 'https://custom.wormlabs.in/', 'wormlabs.in');
+  assert.equal(noUat.uatDomain, 'https://custom-uat.wormlabs.in');
+  assert.equal(noUat.prodDomain, 'https://custom.wormlabs.in');
+
+  const withUat = resolveDomains('billing-api', 'https://custom-uat.wormlabs.in/', 'wormlabs.in');
+  assert.equal(withUat.uatDomain, 'https://custom-uat.wormlabs.in');
+  assert.equal(withUat.prodDomain, 'https://custom.wormlabs.in');
 });
 
 test('parseAndValidateConfig defaults container_type to empty_repo and accepts Empty_repo', () => {

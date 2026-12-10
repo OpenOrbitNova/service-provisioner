@@ -43,6 +43,7 @@ jobs:
         env:
           GITHUB_ORG: OpenOrbitNova
           BASE_DOMAIN: ${{ vars.BASE_DOMAIN || 'wormlabs.in' }}
+          COOLIFY_UAT_PROJECT_NAME: ${{ vars.COOLIFY_UAT_PROJECT_NAME || 'UAT' }}
           ORG_GH_TOKEN: ${{ secrets.ORG_GH_TOKEN }}
           COOLIFY_BASE_URL: ${{ secrets.COOLIFY_BASE_URL }}
           COOLIFY_ADMIN_TOKEN: ${{ secrets.COOLIFY_ADMIN_TOKEN }}
