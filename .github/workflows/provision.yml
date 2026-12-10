@@ -1,0 +1,73 @@
+name: Provision Service (on PR merge to master)
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'services/**'
+  workflow_dispatch:
+    inputs:
+      config_file:
+        description: 'Service config path (e.g. services/payments-api.yaml)'
+        required: true
+
+concurrency:
+  group: provision-service-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    name: Provision GitHub Repo & Coolify UAT
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run provisioner tests
+        run: npm test
+
+      - name: Detect changed service configs and provision
+        env:
+          GITHUB_ORG: OpenOrbitNova
+          BASE_DOMAIN: ${{ vars.BASE_DOMAIN || 'wormlabs.in' }}
+          ORG_GH_TOKEN: ${{ secrets.ORG_GH_TOKEN }}
+          COOLIFY_BASE_URL: ${{ secrets.COOLIFY_BASE_URL }}
+          COOLIFY_ADMIN_TOKEN: ${{ secrets.COOLIFY_ADMIN_TOKEN }}
+          COOLIFY_DEPLOY_TOKEN: ${{ secrets.COOLIFY_DEPLOY_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_FILE: ${{ inputs.config_file }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            node scripts/provision.mjs "$INPUT_FILE"
+            exit 0
+          fi
+
+          if [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            FILES=$(find services -maxdepth 1 -type f \( -name '*.yaml' -o -name '*.yml' -o -name '*.json' \) ! -name '_*' | sort)
+          else
+            FILES=$(git diff --name-only --diff-filter=AM "$BEFORE_SHA" "$AFTER_SHA" -- services/ | grep -v '/_' | grep -E '\.(ya?ml|json)$' || true)
+          fi
+
+          if [ -z "$FILES" ]; then
+            echo "No new or updated service configs found in services/."
+            exit 0
+          fi
+
+          echo "Provisioning services:"
+          echo "$FILES"
+          echo "$FILES" | xargs -d '\n' node scripts/provision.mjs

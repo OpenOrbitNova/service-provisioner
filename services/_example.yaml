@@ -1,0 +1,12 @@
+# Example service config (files starting with '_' are ignored by the provisioner).
+# Copy this file to services/<your-service-name>.yaml and open a PR to master.
+
+# Required: GitHub repository name & Coolify project/app name (lowercase letters, digits, hyphens)
+container_name: example-service
+
+# Optional: frontend | backend | empty_repo (defaults to empty_repo)
+container_type: backend
+
+# Optional: subdomain prefix (becomes https://<prefix>.wormlabs.in) or full domain/URL.
+# Defaults to https://<container_name>-uat.wormlabs.in
+domain: example-service-uat
