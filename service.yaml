@@ -1,6 +1,6 @@
 # Edit this file and raise a Pull Request to master to provision a new service.
 # Only container_name is required.
 
-container_name: payment-frontend
+container_name: payments-frontend
 container_type: frontend          # optional: frontend | backend | empty_repo (default: empty_repo)
-domain: payment-frontend             # optional: prefix or domain; '-uat' is added automatically (defaults to <container_name>-uat.wormlabs.in)
+domain: payments-frontend             # optional: prefix or domain; '-uat' is added automatically (defaults to <container_name>-uat.wormlabs.in)
