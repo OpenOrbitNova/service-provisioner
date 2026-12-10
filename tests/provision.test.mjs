@@ -4,10 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import {
   parseAndValidateConfig,
   resolveDomains,
   renderTemplateTree,
+  initLocalRepoBranches,
 } from '../scripts/provision.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -84,6 +86,36 @@ test('renderTemplateTree substitutes placeholders in filenames and contents for 
     const dockerfile = fs.readFileSync(path.join(tmpDir, 'Dockerfile'), 'utf8');
     assert.match(dockerfile, /ENV_FILE=orders-api-uat\.env/);
     assert.match(dockerfile, /EXPOSE 80/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('initLocalRepoBranches creates master (.github) -> Release -> Development -> feature/initial-deployment lineage', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-git-'));
+  try {
+    renderTemplateTree(path.join(REPO_ROOT, 'templates', 'frontend'), tmpDir, {
+      __CONTAINER_NAME__: 'portal-ui',
+      __UAT_DOMAIN__: 'https://portal-ui-uat.wormlabs.in',
+      __PROD_DOMAIN__: 'https://portal-ui.wormlabs.in',
+    });
+
+    initLocalRepoBranches(tmpDir, { containerName: 'portal-ui', containerType: 'frontend' });
+
+    const gitOut = (args) => execFileSync('git', ['-C', tmpDir, ...args], { encoding: 'utf8' }).trim();
+    const masterFiles = gitOut(['ls-tree', '-r', '--name-only', 'master']).split('\n');
+    assert.ok(masterFiles.includes('.github/workflows/pr-checks.yml'));
+    assert.ok(masterFiles.includes('.github/workflows/release-uat.yml'));
+    assert.ok(masterFiles.includes('.gitignore'));
+    assert.ok(!masterFiles.includes('package.json'));
+
+    assert.equal(gitOut(['rev-parse', 'master']), gitOut(['rev-parse', 'Release']));
+    assert.equal(gitOut(['rev-parse', 'Release']), gitOut(['rev-parse', 'Development']));
+    assert.equal(gitOut(['merge-base', 'Development', 'feature/initial-deployment']), gitOut(['rev-parse', 'Development']));
+
+    const featureFiles = gitOut(['ls-tree', '-r', '--name-only', 'feature/initial-deployment']).split('\n');
+    assert.ok(featureFiles.includes('package.json'));
+    assert.ok(featureFiles.includes('Dockerfile'));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

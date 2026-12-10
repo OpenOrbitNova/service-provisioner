@@ -13,7 +13,7 @@ Automates creating new repositories under `OpenOrbitNova`, scaffolding code and 
    ```
 3. Open a Pull Request into `master`. PR checks validate `service.yaml` and run unit tests.
 4. Merge the PR into `master`. The **Provision Service** workflow runs automatically and:
-   - Creates `OpenOrbitNova/<container_name>` with empty `Development`, `Release`, and `master` branches plus `feature/initial-deployment` containing the template code and CI/CD workflows.
+   - Creates `OpenOrbitNova/<container_name>` with `master` as the default branch (initialized with `.github/workflows/` and `.gitignore`), branches `Release` from `master`, `Development` from `Release`, and `feature/initial-deployment` from `Development` containing the template code.
    - Applies branch protection rulesets to `Development`/`Development-*`, `Release`/`Release-*`, and `master`.
    - Creates the `<container_name>` Docker Image app inside your **`UAT`** Coolify project (`ghcr.io/openorbitnova/<container_name>:uat`, port `80`, `/health` enabled, `https://<prefix>-uat.wormlabs.in`).
    - Sets `COOLIFY_UAT_WEBHOOK_URL` and `COOLIFY_API_TOKEN` secrets in the new repository.
