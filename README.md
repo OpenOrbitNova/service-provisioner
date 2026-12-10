@@ -5,13 +5,13 @@ Automates creating new repositories under `OpenOrbitNova`, scaffolding code and 
 ## Usage
 
 1. Create a branch from `master` (never commit directly to `master`).
-2. Add a file `services/<container_name>.yaml`:
+2. Edit **`service.yaml`** at the root of the repository:
    ```yaml
    container_name: payments-api
    container_type: backend          # optional: frontend | backend | empty_repo (default: empty_repo)
    domain: payments-api             # optional: prefix or domain; '-uat' is added automatically (defaults to <container_name>-uat.wormlabs.in)
    ```
-3. Open a Pull Request into `master`. PR checks validate the YAML config and run unit tests.
+3. Open a Pull Request into `master`. PR checks validate `service.yaml` and run unit tests.
 4. Merge the PR into `master`. The **Provision Service** workflow runs automatically and:
    - Creates `OpenOrbitNova/<container_name>` with empty `Development`, `Release`, and `master` branches plus `feature/initial-deployment` containing the template code and CI/CD workflows.
    - Applies branch protection rulesets to `Development`/`Development-*`, `Release`/`Release-*`, and `master`.
