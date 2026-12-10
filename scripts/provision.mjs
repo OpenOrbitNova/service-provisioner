@@ -360,7 +360,7 @@ async function ensureCoolifyApp({ coolifyBaseUrl, coolifyAdminToken, org, config
     console.log(`Created 'uat' environment in Coolify project '${project.name || targetProjectName}'`);
   }
 
-  const appName = `${containerName}-uat`;
+  const appName = containerName;
   const apps = await coolifyRequest(coolifyBaseUrl, coolifyAdminToken, 'GET', '/applications');
   let app = Array.isArray(apps) ? apps.find((a) => a.name === appName) : null;
 
