@@ -360,7 +360,7 @@ async function ensureCoolifyApp({ coolifyBaseUrl, coolifyAdminToken, org, config
     console.log(`Created 'uat' environment in Coolify project '${project.name || targetProjectName}'`);
   }
 
-  const appName = `${containerName}-uat`;
+  const appName = containerName;
   const apps = await coolifyRequest(coolifyBaseUrl, coolifyAdminToken, 'GET', '/applications');
   let app = Array.isArray(apps) ? apps.find((a) => a.name === appName) : null;
 
@@ -415,12 +415,19 @@ function setGitHubSecrets({ org, ghToken, containerName, webhookUrl, coolifyDepl
 }
 
 function discoverAllServiceFiles() {
+  const files = [];
+  if (fs.existsSync(path.join(REPO_ROOT, 'service.yaml'))) {
+    files.push('service.yaml');
+  }
   const servicesDir = path.join(REPO_ROOT, 'services');
-  if (!fs.existsSync(servicesDir)) return [];
-  return fs
-    .readdirSync(servicesDir)
-    .filter((f) => !f.startsWith('_') && /\.(ya?ml|json)$/i.test(f))
-    .map((f) => path.join('services', f));
+  if (fs.existsSync(servicesDir)) {
+    for (const f of fs.readdirSync(servicesDir)) {
+      if (!f.startsWith('_') && /\.(ya?ml|json)$/i.test(f)) {
+        files.push(path.join('services', f));
+      }
+    }
+  }
+  return files;
 }
 
 async function main() {
